@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo: Arquitectura en Capas con Spring Boot</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --card-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+            --layer-controller: #ec4899;
+            --layer-service: #3b82f6;
+            --layer-repository: #10b981;
+            --layer-model: #8b5cf6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding-bottom: 50px;
+            overflow-x: hidden;
+        }
+
+        header {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--glass-border);
+            padding: 20px 40px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-title h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-title p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .badge-academic {
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 40px auto 0 auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 30px;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Paneles */
+        .panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .panel-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 12px;
+        }
+
+        /* Tabla de Productos */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.95rem;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .sku {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-tertiary);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+        }
+
+        .price {
+            font-weight: 600;
+            color: #38bdf8;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .badge-danger {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .badge-category {
+            background: rgba(139, 92, 246, 0.15);
+            color: #c084fc;
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+
+        /* Botones y Acciones */
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: var(--text-primary);
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.9rem;
+        }
+
+        .btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            border-radius: 6px;
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-danger:hover {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: #475569;
+        }
+
+        /* Formulario */
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .form-control {
+            width: 100%;
+            background: var(--bg-primary);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Visualizador de Arquitectura en Capas */
+        .arch-section {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 1024px) {
+            .arch-section {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Visualización de flujo */
+        .layer-flow-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: relative;
+            padding: 10px 0;
+        }
+
+        .layer-node {
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 16px;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .layer-node.active {
+            background: rgba(59, 130, 246, 0.05);
+            border-color: var(--accent);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.15);
+            transform: scale(1.02);
+        }
+
+        .layer-node::after {
+            content: "↓";
+            position: absolute;
+            bottom: -22px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--text-secondary);
+            font-weight: bold;
+            font-size: 1.2rem;
+            opacity: 0.5;
+        }
+
+        .layer-node:last-child::after {
+            display: none;
+        }
+
+        .layer-color-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 16px;
+            flex-shrink: 0;
+        }
+
+        .layer-node-info {
+            flex-grow: 1;
+        }
+
+        .layer-node-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 2px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .layer-node-desc {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .layer-node-class {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            background: rgba(0, 0, 0, 0.2);
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-top: 4px;
+            display: inline-block;
+        }
+
+        /* Colores de Capas */
+        .color-controller { background-color: var(--layer-controller); }
+        .color-service { background-color: var(--layer-service); }
+        .color-repository { background-color: var(--layer-repository); }
+        .color-model { background-color: var(--layer-model); }
+
+        .border-controller { border-left: 4px solid var(--layer-controller); }
+        .border-service { border-left: 4px solid var(--layer-service); }
+        .border-repository { border-left: 4px solid var(--layer-repository); }
+        .border-model { border-left: 4px solid var(--layer-model); }
+
+        /* Terminal Logs */
+        .terminal-panel {
+            background: #020617;
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            box-shadow: var(--card-shadow);
+            display: flex;
+            flex-direction: column;
+            height: 480px;
+        }
+
+        .terminal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .terminal-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .terminal-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .dot-red { background-color: #ef4444; }
+        .dot-yellow { background-color: #f59e0b; }
+        .dot-green { background-color: #10b981; }
+
+        .terminal-title {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .terminal-body {
+            flex-grow: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            padding-right: 5px;
+        }
+
+        .log-entry {
+            animation: fadeIn 0.2s ease;
+        }
+
+        .log-time {
+            color: #64748b;
+        }
+
+        .log-info {
+            color: #10b981;
+            font-weight: bold;
+        }
+
+        .log-controller { color: var(--layer-controller); }
+        .log-service { color: var(--layer-service); }
+        .log-repository { color: var(--layer-repository); }
+        .log-model { color: var(--layer-model); }
+        .log-text { color: #e2e8f0; }
+        .log-error { color: #f87171; }
+
+        /* Notificaciones toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 16px 24px;
+            border-radius: 10px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            box-shadow: var(--card-shadow);
+            z-index: 1000;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast-success { border-left: 4px solid var(--success); }
+        .toast-error { border-left: 4px solid var(--danger); }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .empty-state {
+            padding: 40px;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">
+            <h1>Demo de Arquitectura en Capas (N-Tier)</h1>
+            <p>Implementación en Spring Boot 3.x / 4.x - Prácticas de Ingeniería Web</p>
+        </div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <div class="badge-academic">Estudiante: Demostración Docente</div>
+        </div>
+    </header>
+
+    <div class="container">
+        
+        <!-- Listado de Productos -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>Catálogo de Productos (Capa de Presentación → Datos del API)</span>
+                <button class="btn btn-sm" onclick="showCreateForm()">+ Agregar Producto</button>
+            </div>
+            
+            <div class="table-container">
+                <table id="productsTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>SKU</th>
+                            <th>Categoría</th>
+                            <th>Precio</th>
+                            <th>Stock</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsBody">
+                        <tr>
+                            <td colspan="8" class="empty-state">Cargando productos del servidor...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Formulario (Agregar / Editar) -->
+        <div class="panel" id="formPanel">
+            <div class="panel-title">
+                <span id="formTitle">Nuevo Producto</span>
+            </div>
+            <form id="productForm" onsubmit="handleSubmit(event)">
+                <input type="hidden" id="productId">
+                
+                <div class="form-group">
+                    <label for="productName">Nombre del Producto</label>
+                    <input type="text" id="productName" class="form-control" placeholder="Ej. Teclado Mecánico" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="productSku">SKU (Código único)</label>
+                    <input type="text" id="productSku" class="form-control" placeholder="Ej. TEC-KEY-03" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="productCategory">Categoría</label>
+                    <input type="text" id="productCategory" class="form-control" placeholder="Ej. Accesorios" required>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group">
+                        <label for="productPrice">Precio ($)</label>
+                        <input type="number" id="productPrice" class="form-control" step="0.01" min="0" placeholder="0.00" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="productStock">Stock Inicial</label>
+                        <input type="number" id="productStock" class="form-control" min="0" placeholder="0" required>
+                    </div>
+                </div>
+
+                <div class="btn-group" style="margin-top: 10px; width: 100%;">
+                    <button type="submit" class="btn" style="flex-grow: 2;" id="submitBtn">Guardar Producto</button>
+                    <button type="button" class="btn btn-secondary" style="flex-grow: 1;" onclick="resetForm()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Sección de Visualización de la Arquitectura (Ocupa todo el ancho abajo) -->
+        <div class="arch-section">
+            
+            <!-- Flujo Visual -->
+            <div class="panel">
+                <div class="panel-title">
+                    <span>Visualizador de Flujo de Capas</span>
+                    <span style="font-size: 0.8rem; color: var(--text-secondary);">Indica qué capa se ejecuta actualmente</span>
+                </div>
+                
+                <div class="layer-flow-container">
+                    
+                    <!-- Capa de Presentación (Controlador) -->
+                    <div class="layer-node border-controller" id="node-controller">
+                        <div class="layer-color-indicator color-controller"></div>
+                        <div class="layer-node-info">
+                            <div class="layer-node-title">
+                                <span>Capa de Presentación (Controller)</span>
+                                <span style="color: var(--layer-controller); font-size: 0.75rem; font-weight: bold;">@RestController</span>
+                            </div>
+                            <div class="layer-node-desc">Mapea la petición HTTP, recibe los datos (DTO) y devuelve la respuesta JSON.</div>
+                            <div class="layer-node-class">ProductController.java &rarr; /api/products</div>
+                        </div>
+                    </div>
+
+                    <!-- Capa de Servicio (Negocio) -->
+                    <div class="layer-node border-service" id="node-service">
+                        <div class="layer-color-indicator color-service"></div>
+                        <div class="layer-node-info">
+                            <div class="layer-node-title">
+                                <span>Capa de Negocio (Service)</span>
+                                <span style="color: var(--layer-service); font-size: 0.75rem; font-weight: bold;">@Service</span>
+                            </div>
+                            <div class="layer-node-desc">Aplica validaciones, ejecuta reglas del negocio y mapea modelos a DTOs.</div>
+                            <div class="layer-node-class">ProductService.java</div>
+                        </div>
+                    </div>
+
+                    <!-- Capa de Persistencia (Repository) -->
+                    <div class="layer-node border-repository" id="node-repository">
+                        <div class="layer-color-indicator color-repository"></div>
+                        <div class="layer-node-info">
+                            <div class="layer-node-title">
+                                <span>Capa de Datos (Repository)</span>
+                                <span style="color: var(--layer-repository); font-size: 0.75rem; font-weight: bold;">@Repository</span>
+                            </div>
+                            <div class="layer-node-desc">Interactúa directamente con el almacén de datos (Base de datos / En memoria).</div>
+                            <div class="layer-node-class">ProductRepository.java &larr; InMemoryProductRepository.java</div>
+                        </div>
+                    </div>
+
+                    <!-- Capa de Dominio (Model) -->
+                    <div class="layer-node border-model" id="node-model">
+                        <div class="layer-color-indicator color-model"></div>
+                        <div class="layer-node-info">
+                            <div class="layer-node-title">
+                                <span>Capa de Dominio (Model / Entity)</span>
+                                <span style="color: var(--layer-model); font-size: 0.75rem; font-weight: bold;">Entidad</span>
+                            </div>
+                            <div class="layer-node-desc">Representación interna del objeto de negocio principal (Producto).</div>
+                            <div class="layer-node-class">Product.java</div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Terminal de Logs de Ejecución de Capas -->
+            <div class="terminal-panel">
+                <div class="terminal-header">
+                    <div class="terminal-dots">
+                        <div class="terminal-dot dot-red"></div>
+                        <div class="terminal-dot dot-yellow"></div>
+                        <div class="terminal-dot dot-green"></div>
+                    </div>
+                    <div class="terminal-title">Consola de Trazabilidad de Capas (Tiempo Real)</div>
+                    <button class="btn btn-secondary btn-sm" onclick="clearTerminal()" style="padding: 2px 8px; font-size: 0.7rem;">Limpiar</button>
+                </div>
+                <div class="terminal-body" id="terminalLogs">
+                    <div class="log-entry">
+                        <span class="log-time">[SISTEMA]</span>
+                        <span class="log-info">INICIADO</span>
+                        <span class="log-text">Consola lista. Realiza operaciones en el catálogo para ver el flujo de la arquitectura.</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Toast de Notificaciones -->
+    <div id="toast" class="toast">
+        <span id="toastMessage">Mensaje de notificación</span>
+    </div>
+
+    <script>
+        const API_URL = '/api/products';
+        let productsList = [];
+
+        // Al iniciar la página
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchProducts();
+        });
+
+        // Obtener productos
+        async function fetchProducts() {
+            logFlow('controller', 'GET /api/products', 'Iniciando petición para listar productos.');
+            
+            try {
+                // Activar nodo controller
+                activateNode('controller');
+                await sleep(400);
+
+                logFlow('service', 'ProductService.getAllProducts()', 'Llamando al servicio para procesar lógica.');
+                activateNode('service');
+                await sleep(400);
+
+                logFlow('repository', 'ProductRepository.findAll()', 'Recuperando entidades desde el almacén de datos (In-Memory).');
+                activateNode('repository');
+                await sleep(400);
+
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('Error al obtener productos');
+                
+                productsList = await response.json();
+                
+                logFlow('model', 'Product.java', `Mapeando ${productsList.length} entidades de tipo Product a ProductDTO.`);
+                activateNode('model');
+                await sleep(400);
+
+                renderProducts(productsList);
+                logFlow('controller', 'HTTP 200 OK', 'Respuesta enviada al cliente con éxito.');
+                showToast('Productos cargados con éxito.', 'success');
+            } catch (error) {
+                console.error(error);
+                logFlow('controller', 'HTTP 500 ERROR', 'Fallo al recuperar productos.', true);
+                showToast('No se pudieron cargar los productos.', 'error');
+            } finally {
+                clearActiveNodes();
+            }
+        }
+
+        // Renderizar la tabla de productos
+        function renderProducts(products) {
+            const body = document.getElementById('productsBody');
+            body.innerHTML = '';
+
+            if (products.length === 0) {
+                body.innerHTML = `<tr><td colspan="8" class="empty-state">No hay productos en el catálogo. ¡Crea uno!</td></tr>`;
+                return;
+            }
+
+            products.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${p.id}</td>
+                    <td><strong>${escapeHtml(p.name)}</strong></td>
+                    <td><span class="sku">${escapeHtml(p.sku)}</span></td>
+                    <td><span class="badge badge-category">${escapeHtml(p.category)}</span></td>
+                    <td class="price">$${p.price.toFixed(2)}</td>
+                    <td>${p.stock}</td>
+                    <td>
+                        <span class="badge ${p.inStock ? 'badge-success' : 'badge-danger'}">
+                            ${p.inStock ? 'En Stock' : 'Agotado'}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="btn-group">
+                            <button class="btn btn-sm btn-secondary" onclick="editProduct(${p.id})">Editar</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteProduct(${p.id})">Eliminar</button>
+                        </div>
+                    </td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        // Enviar Formulario (Crear / Editar)
+        async function handleSubmit(event) {
+            event.preventDefault();
+
+            const id = document.getElementById('productId').value;
+            const name = document.getElementById('productName').value;
+            const sku = document.getElementById('productSku').value;
+            const category = document.getElementById('productCategory').value;
+            const price = parseFloat(document.getElementById('productPrice').value);
+            const stock = parseInt(document.getElementById('productStock').value);
+
+            const payload = { name, sku, category, price, stock };
+
+            const isEdit = !!id;
+            const url = isEdit ? `${API_URL}/${id}` : API_URL;
+            const method = isEdit ? 'PUT' : 'POST';
+
+            logFlow('controller', `${method} ${url}`, `Enviando payload para ${isEdit ? 'actualizar' : 'crear'} producto: ${name}`);
+            activateNode('controller');
+            await sleep(400);
+
+            try {
+                logFlow('service', `ProductService.${isEdit ? 'updateProduct' : 'createProduct'}()`, `Validando reglas de negocio para SKU: ${sku}`);
+                activateNode('service');
+                await sleep(400);
+
+                logFlow('repository', 'ProductRepository.save()', 'Guardando los cambios de la entidad en persistencia.');
+                activateNode('repository');
+                await sleep(400);
+
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Error en el servidor');
+                }
+
+                logFlow('model', 'Product.java', `Operación completada en entidad ID: ${data.id}. Generando DTO de respuesta.`);
+                activateNode('model');
+                await sleep(400);
+
+                logFlow('controller', isEdit ? 'HTTP 200 OK' : 'HTTP 201 CREATED', `Producto ${isEdit ? 'actualizado' : 'creado'} con ID ${data.id}.`);
+                showToast(`Producto ${isEdit ? 'actualizado' : 'creado'} con éxito.`, 'success');
+                
+                resetForm();
+                fetchProducts();
+            } catch (error) {
+                console.error(error);
+                logFlow('service', 'VALIDACIÓN / ERROR', error.message, true);
+                logFlow('controller', 'HTTP 400 BAD REQUEST', 'Petición rechazada por el servidor.', true);
+                showToast(error.message, 'error');
+            } finally {
+                clearActiveNodes();
+            }
+        }
+
+        // Editar Producto (Carga datos al formulario)
+        async function editProduct(id) {
+            logFlow('controller', `GET /api/products/${id}`, 'Solicitando producto específico para edición.');
+            activateNode('controller');
+            await sleep(300);
+
+            try {
+                activateNode('service');
+                logFlow('service', 'ProductService.getProductById()', `Buscando producto con ID ${id}`);
+                await sleep(300);
+
+                activateNode('repository');
+                logFlow('repository', 'ProductRepository.findById()', `Consultando base de datos para ID ${id}`);
+                await sleep(300);
+
+                const response = await fetch(`${API_URL}/${id}`);
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || 'No encontrado');
+                }
+
+                const product = await response.json();
+
+                document.getElementById('productId').value = product.id;
+                document.getElementById('productName').value = product.name;
+                document.getElementById('productSku').value = product.sku;
+                document.getElementById('productCategory').value = product.category;
+                document.getElementById('productPrice').value = product.price;
+                document.getElementById('productStock').value = product.stock;
+
+                document.getElementById('formTitle').innerText = `Editar Producto #${product.id}`;
+                document.getElementById('submitBtn').innerText = 'Actualizar Producto';
+                document.getElementById('productSku').disabled = false; // Permitir edición (se validará SKU duplicado)
+
+                logFlow('controller', 'HTTP 200 OK', 'Datos cargados al formulario para modificar.');
+                showToast('Datos de producto cargados.', 'success');
+            } catch (error) {
+                console.error(error);
+                logFlow('controller', 'HTTP 404 NOT FOUND', error.message, true);
+                showToast(error.message, 'error');
+            } finally {
+                clearActiveNodes();
+            }
+        }
+
+        // Eliminar Producto
+        async function deleteProduct(id) {
+            if (!confirm('¿Estás seguro de eliminar este producto?')) return;
+
+            logFlow('controller', `DELETE /api/products/${id}`, 'Enviando petición de eliminación.');
+            activateNode('controller');
+            await sleep(400);
+
+            try {
+                logFlow('service', 'ProductService.deleteProduct()', `Verificando existencia e iniciando eliminación para ID ${id}`);
+                activateNode('service');
+                await sleep(400);
+
+                logFlow('repository', 'ProductRepository.deleteById()', `Removiendo registro de base de datos para ID ${id}`);
+                activateNode('repository');
+                await sleep(400);
+
+                const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || 'Error al eliminar');
+                }
+
+                logFlow('controller', 'HTTP 204 NO CONTENT', 'Producto eliminado exitosamente del catálogo.');
+                showToast('Producto eliminado.', 'success');
+                fetchProducts();
+            } catch (error) {
+                console.error(error);
+                logFlow('controller', 'HTTP 500 ERROR / 404 NOT FOUND', error.message, true);
+                showToast(error.message, 'error');
+            } finally {
+                clearActiveNodes();
+            }
+        }
+
+        // Resetear Formulario
+        function resetForm() {
+            document.getElementById('productId').value = '';
+            document.getElementById('productForm').reset();
+            document.getElementById('formTitle').innerText = 'Nuevo Producto';
+            document.getElementById('submitBtn').innerText = 'Guardar Producto';
+            document.getElementById('productSku').disabled = false;
+        }
+
+        function showCreateForm() {
+            resetForm();
+            document.getElementById('productName').focus();
+        }
+
+        // --- Utilidades del Visualizador y Terminal ---
+
+        function activateNode(layerId) {
+            clearActiveNodes();
+            const node = document.getElementById(`node-${layerId}`);
+            if (node) {
+                node.classList.add('active');
+            }
+        }
+
+        function clearActiveNodes() {
+            document.querySelectorAll('.layer-node').forEach(node => {
+                node.classList.remove('active');
+            });
+        }
+
+        function logFlow(layer, source, message, isError = false) {
+            const terminal = document.getElementById('terminalLogs');
+            const time = new Date().toLocaleTimeString();
+            
+            let layerLabel = layer.toUpperCase();
+            let colorClass = `log-${layer}`;
+            
+            if (isError) {
+                colorClass = 'log-error';
+                layerLabel = 'ERROR';
+            }
+
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `
+                <span class="log-time">[${time}]</span>
+                <span class="${colorClass}">[${layerLabel}]</span>
+                <span class="log-info">${escapeHtml(source)}:</span>
+                <span class="log-text">${escapeHtml(message)}</span>
+            `;
+            
+            terminal.appendChild(entry);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function clearTerminal() {
+            document.getElementById('terminalLogs').innerHTML = `
+                <div class="log-entry">
+                    <span class="log-time">[SISTEMA]</span>
+                    <span class="log-info">LIMPIADO</span>
+                    <span class="log-text">Consola de trazabilidad reiniciada.</span>
+                </div>
+            `;
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toastMessage');
+            
+            toast.className = `toast toast-${type} show`;
+            msg.innerText = message;
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;")
+                      .replace(/</g, "&lt;")
+                      .replace(/>/g, "&gt;")
+                      .replace(/"/g, "&quot;")
+                      .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
